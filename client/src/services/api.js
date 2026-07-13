@@ -19,7 +19,22 @@ const request = async (endpoint, options = {}) => {
   };
 
   const response = await fetch(`${API_URL}${endpoint}`, config);
-  const data = await response.json();
+  
+  let data;
+  const contentType = response.headers.get('content-type');
+  if (contentType && contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch (e) {
+      throw new Error('Failed to parse JSON response from server');
+    }
+  } else {
+    const text = await response.text();
+    if (text.trim().startsWith('<!DOCTYPE html>') || text.trim().startsWith('<!doctype html>')) {
+      throw new Error('Server returned an HTML page instead of JSON. Please make sure the backend server is running on port 5000.');
+    }
+    throw new Error(text || `HTTP error! Status: ${response.status}`);
+  }
 
   if (!response.ok) {
     throw new Error(data.message || 'Something went wrong');
